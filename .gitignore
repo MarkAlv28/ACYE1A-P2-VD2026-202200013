@@ -1,0 +1,13 @@
+# Archivos de compilacion
+build/
+*.o
+
+# Imagenes generadas
+imagenes/salida/*
+
+# Archivos temporales
+*.tmp
+*.log
+
+# Configuracion local
+.vscode/
