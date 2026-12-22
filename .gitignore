@@ -11,3 +11,9 @@ imagenes/salida/*
 
 # Configuracion local
 .vscode/
+
+# Copia BMP invalida para pruebas manuales
+tests/bmp_invalido.bmp
+
+# Enunciado del proyecto
+/Proyecto2.pdf

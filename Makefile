@@ -14,7 +14,7 @@ all: $(TARGET)
 $(TARGET): $(OBJ)
 	$(LD) -o $@ $^
 
-build/%.o: src/%.s
+build/%.o: src/%.s include/constantes.inc
 	mkdir -p build
 	$(AS) -g -o $@ $<
 
