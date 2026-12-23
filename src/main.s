@@ -39,6 +39,7 @@ error_bmp_incompleto: .asciz "\nError: la imagen está incompleta o dañada.\n"
 error_copia: .asciz "\nError: no se pudo guardar la copia de la imagen.\n"
 copia_correcta: .asciz "\nCopia guardada en imagenes/salida/copia.bmp.\n"
 .section .bss
+.global ruta_imagen
 ruta_imagen: .skip CAPACIDAD_RUTA
 
 .section .text
@@ -61,6 +62,10 @@ menu_principal:
     b.eq salir
 
     cbz x0, mostrar_error
+    cmp x0, #FILTRO_SEPIA
+    b.eq ejecutar_filtro
+    cmp x0, #FILTRO_GRISES
+    b.eq ejecutar_filtro
 
     ldr x0, =pendiente
     mov x1, #pendiente_len
@@ -205,3 +210,8 @@ informar_bmp_incompleto:
 repetir_carga:
     bl imprimir_cadena
     b cargar_imagen_inicial
+
+ejecutar_filtro:
+    bl aplicar_filtro
+    b menu_principal
+    

@@ -110,25 +110,35 @@ fallo_cierre:
 // Copia exacta del buffer global; 0 o error negativo.
 // O_EXCL evita truncar originales, enlaces y copias existentes.
 // En error de escritura puede quedar una copia parcial.
+// Mantiene disponible la copia de Fase 2.
 guardar_copia:
-    stp x29, x30, [sp, #-32]!
-    mov x29, sp
-    stp x19, x20, [sp, #16]
-    ldr x9, =imagen_tamano
-    ldr x2, [x9]
-    cbz x2, 3f
-    mov x0, #-100
-    ldr x1, =ruta_copia
-    mov x2, #193 // O_WRONLY | O_CREAT | O_EXCL
-    mov x3, #420 // 0644, sujeto a umask
-    mov x8, #56
-    svc #0
-    cmp x0, #0
-    b.lt 2f
-    mov x19, x0
+    ldr x0, =ruta_copia
     ldr x1, =imagen_buffer
     ldr x9, =imagen_tamano
     ldr x2, [x9]
+    b guardar_archivo
+
+.global guardar_archivo
+// x0=ruta, x1=buffer, x2=bytes. Retorna 0 o error negativo.
+guardar_archivo:
+    stp x29, x30, [sp, #-48]!
+    mov x29, sp
+    stp x19, x20, [sp, #16]
+    stp x21, x22, [sp, #32]
+    mov x21, x1
+    mov x22, x2
+    cbz x22, guardar_vacio
+    mov x1, x0
+    mov x0, #-100
+    mov x2, #193 // Crear sin sobrescribir archivos existentes.
+    mov x3, #420
+    mov x8, #56
+    svc #0
+    cmp x0, #0
+    b.lt guardar_fin
+    mov x19, x0
+    mov x1, x21
+    mov x2, x22
     bl escribir_completo
     mov x20, x0
     mov x0, x19
@@ -136,8 +146,11 @@ guardar_copia:
     svc #0
     cmp x20, #0
     csel x0, x20, x0, lt
-    b 2f
-3:  mov x0, #-22
-2:  ldp x19, x20, [sp, #16]
-    ldp x29, x30, [sp], #32
+    b guardar_fin
+guardar_vacio:
+    mov x0, #-22
+guardar_fin:
+    ldp x21, x22, [sp, #32]
+    ldp x19, x20, [sp, #16]
+    ldp x29, x30, [sp], #48
     ret

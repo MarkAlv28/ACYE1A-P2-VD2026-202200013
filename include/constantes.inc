@@ -29,3 +29,12 @@
 .equ ERROR_BMP_DIMENSIONES, -23
 .equ ERROR_BMP_OFFSET, -24
 .equ ERROR_BMP_INCOMPLETO, -25
+
+// Campos de bmp_info utilizados por los filtros.
+.equ INFO_ANCHO, 0
+.equ INFO_ALTO, 8
+.equ INFO_OFFSET, 32
+.equ INFO_STRIDE, 56
+.equ FILTRO_SEPIA, 1
+.equ FILTRO_GRISES, 2
+.equ CAPACIDAD_SALIDA, CAPACIDAD_RUTA + 64
