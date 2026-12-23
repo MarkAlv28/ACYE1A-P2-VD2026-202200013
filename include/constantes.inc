@@ -38,3 +38,8 @@
 .equ FILTRO_SEPIA, 1
 .equ FILTRO_GRISES, 2
 .equ CAPACIDAD_SALIDA, CAPACIDAD_RUTA + 64
+
+.equ FILTRO_NEGATIVO, 3
+.equ OPERACION_LSB, 4
+// Hasta 100 caracteres de texto, mas NUL; extraer hasta 101 bytes.
+.equ LIMITE_MENSAJE, 100

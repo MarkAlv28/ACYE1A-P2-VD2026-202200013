@@ -66,6 +66,10 @@ menu_principal:
     b.eq ejecutar_filtro
     cmp x0, #FILTRO_GRISES
     b.eq ejecutar_filtro
+    cmp x0, #FILTRO_NEGATIVO
+    b.eq ejecutar_filtro
+    cmp x0, #OPERACION_LSB
+    b.eq ejecutar_ocultacion
 
     ldr x0, =pendiente
     mov x1, #pendiente_len
@@ -215,3 +219,7 @@ ejecutar_filtro:
     bl aplicar_filtro
     b menu_principal
     
+
+ejecutar_ocultacion:
+    bl ocultar_mensaje
+    b menu_principal

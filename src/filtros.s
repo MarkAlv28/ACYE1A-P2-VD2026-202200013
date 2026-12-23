@@ -10,6 +10,9 @@ coeficientes_grises: .word 306,601,117,306,601,117,306,601,117
 prefijo_salida: .asciz "imagenes/salida/"
 sufijo_sepia: .asciz "_sepia.bmp"
 sufijo_grises: .asciz "_grises.bmp"
+sufijo_negativo: .asciz "_negativo.bmp"
+sufijo_lsb: .asciz "_lsb.bmp"
+texto_resta: .asciz "255 - "
 mensaje_guardado: .asciz "\nImagen guardada en: "
 mensaje_fallo: .asciz "\nError: no se pudo guardar la imagen. Revise permisos y si ya existe; puede quedar una salida parcial.\n"
 mensaje_datos: .asciz "\nError: los datos de la imagen no son validos.\n"
@@ -25,8 +28,8 @@ texto_saturacion: .asciz "; saturado [0,255] = "
 texto_coma: .asciz ", "
 texto_salto: .asciz "\n"
 .section .text
-.global aplicar_filtro
-// x0=1 sepia o 2 grises. Siempre parte de la imagen original.
+.global aplicar_filtro, preparar_trabajo, guardar_resultado, buffer_trabajo
+// x0=1 sepia, 2 grises o 3 negativo. Siempre parte de la imagen original.
 aplicar_filtro:
     stp x29, x30, [sp, #-96]!
     mov x29, sp
@@ -36,20 +39,8 @@ aplicar_filtro:
     stp x25, x26, [sp, #64]
     stp x27, x28, [sp, #80]
     mov x28, x0
-    ldr x0, =imagen_buffer
-    ldr x9, =imagen_tamano
-    ldr x1, [x9]
-    bl validar_bmp
+    bl preparar_trabajo
     cbnz x0, filtro_datos_invalidos
-    ldr x0, =imagen_buffer
-    ldr x1, =buffer_trabajo
-    ldr x9, =imagen_tamano
-    ldr x2, [x9]
-copiar_original:
-    ldrb w3, [x0], #1
-    strb w3, [x1], #1
-    subs x2, x2, #1
-    b.ne copiar_original
     ldr x19, =coeficientes_sepia
     cmp x28, #FILTRO_SEPIA
     b.eq preparar_recorrido
@@ -72,7 +63,13 @@ recorrer_columnas:
     mov x0, x24
     mov x1, x19
     mov x2, x27
+    cmp x28, #FILTRO_NEGATIVO
+    b.eq usar_negativo
     bl transformar_pixel
+    b pixel_procesado
+usar_negativo:
+    bl transformar_negativo
+pixel_procesado:
     mov x27, #0
     add x24, x24, #3
     subs x25, x25, #1
@@ -81,23 +78,7 @@ recorrer_columnas:
     subs x21, x21, #1
     b.ne recorrer_filas
     mov x0, x28
-    bl crear_nombre_salida
-    ldr x0, =nombre_salida
-    ldr x1, =buffer_trabajo
-    ldr x9, =imagen_tamano
-    ldr x2, [x9]
-    bl guardar_archivo
-    cbnz x0, filtro_guardado_fallido
-    ldr x0, =mensaje_guardado
-    bl imprimir_cadena
-    ldr x0, =nombre_salida
-    bl imprimir_cadena
-    ldr x0, =texto_salto
-    bl imprimir_cadena
-    b filtro_fin
-filtro_guardado_fallido:
-    ldr x0, =mensaje_fallo
-    bl imprimir_cadena
+    bl guardar_resultado
     b filtro_fin
 filtro_datos_invalidos:
     ldr x0, =mensaje_datos
@@ -118,6 +99,12 @@ crear_nombre_salida:
     cmp x0, #FILTRO_SEPIA
     b.eq buscar_nombre_base
     ldr x1, =sufijo_grises
+    cmp x0, #FILTRO_GRISES
+    b.eq buscar_nombre_base
+    ldr x1, =sufijo_negativo
+    cmp x0, #FILTRO_NEGATIVO
+    b.eq buscar_nombre_base
+    ldr x1, =sufijo_lsb
 buscar_nombre_base:
     ldr x2, =ruta_imagen
     mov x3, x2
@@ -304,4 +291,116 @@ imprimir_componente:
 rgb_fin:
     ldp x19, x20, [sp, #16]
     ldp x29, x30, [sp], #32
+    ret
+
+// Valida y copia la imagen original al buffer compartido.
+preparar_trabajo:
+    stp x29, x30, [sp, #-16]!
+    mov x29, sp
+    ldr x0, =imagen_buffer
+    ldr x9, =imagen_tamano
+    ldr x1, [x9]
+    bl validar_bmp
+    cbnz x0, trabajo_fin
+    ldr x0, =imagen_buffer
+    ldr x1, =buffer_trabajo
+    ldr x9, =imagen_tamano
+    ldr x2, [x9]
+copiar_original:
+    ldrb w3, [x0], #1
+    strb w3, [x1], #1
+    subs x2, x2, #1
+    b.ne copiar_original
+    mov x0, #0
+trabajo_fin:
+    ldp x29, x30, [sp], #16
+    ret
+
+// x0=operacion. Guarda sin sobrescribir y muestra el resultado.
+guardar_resultado:
+    stp x29, x30, [sp, #-16]!
+    mov x29, sp
+    bl crear_nombre_salida
+    ldr x0, =nombre_salida
+    ldr x1, =buffer_trabajo
+    ldr x9, =imagen_tamano
+    ldr x2, [x9]
+    bl guardar_archivo
+    cbnz x0, filtro_guardado_fallido
+    ldr x0, =mensaje_guardado
+    bl imprimir_cadena
+    ldr x0, =nombre_salida
+    bl imprimir_cadena
+    ldr x0, =texto_salto
+    bl imprimir_cadena
+    b resultado_fin
+filtro_guardado_fallido:
+    ldr x0, =mensaje_fallo
+    bl imprimir_cadena
+    b resultado_fin
+resultado_fin:
+    ldp x29, x30, [sp], #16
+    ret
+
+// x0=pixel BGR, x2=mostrar solo el primer pixel.
+transformar_negativo:
+    stp x29, x30, [sp, #-64]!
+    mov x29, sp
+    stp x19, x20, [sp, #16]
+    stp x21, x22, [sp, #32]
+    mov x19, x0
+    mov x20, x2
+    mov x21, #0
+    cbz x20, negativo_canales
+    ldr x0, =texto_original
+    bl imprimir_cadena
+    ldrb w9, [x19, #2]
+    ldrb w10, [x19, #1]
+    ldrb w11, [x19]
+    stp w9, w10, [sp, #48]
+    str w11, [sp, #56]
+    add x0, sp, #48
+    bl imprimir_rgb
+negativo_canales:
+    mov x9, #2
+    sub x22, x9, x21
+    ldrb w9, [x19, x22]
+    eor w10, w9, #0xff
+    strb w10, [x19, x22]
+    cbz x20, negativo_siguiente
+    ldr x0, =texto_canal
+    bl imprimir_cadena
+    add x0, x21, #1
+    bl imprimir_entero
+    ldr x0, =texto_igual
+    bl imprimir_cadena
+    ldr x0, =texto_resta
+    bl imprimir_cadena
+    add x9, sp, #48
+    ldr w0, [x9, x21, lsl #2]
+    bl imprimir_entero
+    ldr x0, =texto_igual
+    bl imprimir_cadena
+    ldrb w0, [x19, x22]
+    bl imprimir_entero
+negativo_siguiente:
+    add x21, x21, #1
+    cmp x21, #3
+    b.lo negativo_canales
+    cbz x20, negativo_fin
+    ldrb w9, [x19, #2]
+    ldrb w10, [x19, #1]
+    ldrb w11, [x19]
+    stp w9, w10, [sp, #48]
+    str w11, [sp, #56]
+    ldr x0, =texto_final
+    bl imprimir_cadena
+    add x0, sp, #48
+    bl imprimir_rgb
+    ldr x0, =texto_salto
+    bl imprimir_cadena
+negativo_fin:
+    ldp x21, x22, [sp, #32]
+    ldp x19, x20, [sp, #16]
+    ldp x29, x30, [sp], #64
     ret
