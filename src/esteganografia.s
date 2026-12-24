@@ -1,6 +1,7 @@
 .include "include/constantes.inc"
 .section .bss
 mensaje_oculto: .skip LIMITE_MENSAJE + 1
+mensaje_extraido: .skip LIMITE_MENSAJE + 1
 .section .rodata
 solicitud_mensaje: .asciz "\nMensaje ASCII (1 a 100 caracteres): "
 error_texto_largo: .asciz "\nError: el mensaje supera los 100 caracteres.\n"
@@ -9,6 +10,10 @@ error_texto_ascii: .asciz "\nError: use solo caracteres ASCII imprimibles.\n"
 error_texto_lectura: .asciz "\nError: no se pudo leer el mensaje.\n"
 error_espacio: .asciz "\nError: el mensaje no cabe en la imagen.\n"
 error_imagen_lsb: .asciz "\nError: los datos de la imagen no son validos.\n"
+texto_extraido: .asciz "\nMensaje extraído: "
+error_mensaje_invalido: .asciz "\nError: no se encontró un mensaje válido.\n"
+error_mensaje_incompleto: .asciz "\nError: el mensaje está incompleto.\n"
+salto_extraccion: .asciz "\n"
 .section .text
 .global ocultar_mensaje
 // Valida el texto y su capacidad antes de modificar el buffer de trabajo.
@@ -125,4 +130,89 @@ insertar_bit:
     mov x7, #0
     b insertar_bit
 insercion_fin:
+    ret
+
+.global extraer_mensaje
+// Lee la imagen cargada sin modificarla; imprime solo tras validar el NUL.
+extraer_mensaje:
+    stp x29, x30, [sp, #-16]!
+    mov x29, sp
+    ldr x0, =imagen_buffer
+    ldr x9, =imagen_tamano
+    ldr x1, [x9]
+    bl validar_bmp
+    cbnz x0, extraccion_imagen_invalida
+    ldr x9, =bmp_info
+    ldr x2, [x9, #INFO_ANCHO]
+    add x2, x2, x2, lsl #1
+    ldr x3, [x9, #INFO_STRIDE]
+    sub x3, x3, x2
+    ldr x4, [x9, #INFO_ALTO]
+    cmp x4, #0
+    cneg x4, x4, lt
+    mul x4, x4, x2 // Bytes de color restantes, sin padding.
+    ldr x5, [x9, #INFO_OFFSET]
+    ldr x6, =imagen_buffer
+    add x6, x6, x5
+    ldr x7, =mensaje_extraido
+    strb wzr, [x7]
+    mov x10, #0 // Caracteres completos.
+    mov x11, #0 // Bytes consumidos de la fila.
+extraer_caracter:
+    cmp x4, #8
+    b.lo extraccion_incompleta
+    mov w12, #0
+    mov w13, #0
+extraer_bit:
+    ldrb w14, [x6], #1
+    and w14, w14, #1
+    lslv w14, w14, w13
+    orr w12, w12, w14
+    sub x4, x4, #1
+    add x11, x11, #1
+    cmp x11, x2
+    b.lo continuar_byte_extraido
+    add x6, x6, x3
+    mov x11, #0
+continuar_byte_extraido:
+    add w13, w13, #1
+    cmp w13, #8
+    b.lo extraer_bit
+    cbz w12, extraccion_terminada
+    cmp w12, #32
+    b.lo extraccion_invalida
+    cmp w12, #126
+    b.hi extraccion_invalida
+    // El byte 101 debe ser NUL; nunca se almacena un caracter adicional.
+    cmp x10, #LIMITE_MENSAJE
+    b.hs extraccion_demasiado_larga
+    strb w12, [x7, x10]
+    add x10, x10, #1
+    b extraer_caracter
+extraccion_terminada:
+    cbz x10, extraccion_invalida
+    strb wzr, [x7, x10]
+    ldr x0, =texto_extraido
+    bl imprimir_cadena
+    ldr x0, =mensaje_extraido
+    bl imprimir_cadena
+    ldr x0, =salto_extraccion
+    b informar_extraccion
+extraccion_invalida:
+    ldr x0, =error_mensaje_invalido
+    b descartar_extraccion
+extraccion_incompleta:
+    ldr x0, =error_mensaje_incompleto
+    b descartar_extraccion
+extraccion_demasiado_larga:
+    ldr x0, =error_texto_largo
+    b descartar_extraccion
+extraccion_imagen_invalida:
+    ldr x0, =error_imagen_lsb
+descartar_extraccion:
+    ldr x9, =mensaje_extraido
+    strb wzr, [x9]
+informar_extraccion:
+    bl imprimir_cadena
+    ldp x29, x30, [sp], #16
     ret

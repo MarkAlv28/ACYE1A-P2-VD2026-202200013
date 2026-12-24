@@ -43,3 +43,5 @@
 .equ OPERACION_LSB, 4
 // Hasta 100 caracteres de texto, mas NUL; extraer hasta 101 bytes.
 .equ LIMITE_MENSAJE, 100
+
+.equ OPERACION_EXTRAER, 5

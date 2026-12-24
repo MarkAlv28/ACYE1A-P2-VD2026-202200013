@@ -70,6 +70,8 @@ menu_principal:
     b.eq ejecutar_filtro
     cmp x0, #OPERACION_LSB
     b.eq ejecutar_ocultacion
+    cmp x0, #OPERACION_EXTRAER
+    b.eq ejecutar_extraccion
 
     ldr x0, =pendiente
     mov x1, #pendiente_len
@@ -222,4 +224,8 @@ ejecutar_filtro:
 
 ejecutar_ocultacion:
     bl ocultar_mensaje
+    b menu_principal
+
+ejecutar_extraccion:
+    bl extraer_mensaje
     b menu_principal
